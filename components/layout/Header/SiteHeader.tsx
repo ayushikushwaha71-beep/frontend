@@ -18,6 +18,8 @@ import {
   Monitor,
   Bot,
   Zap,
+  UserCircle2,
+  LogOut,
 } from 'lucide-react';
 import { Logo } from './Logo';
 import { AnnouncementBar } from './AnnouncementBar';
@@ -25,6 +27,8 @@ import { ThemeToggle } from './ThemeToggle';
 import { cn } from '@/utils/cn';
 import { Badge } from '@/components/ui/Badge';
 import { MEGA_MENU_CATEGORIES } from '@/lib/data/navigation';
+import { useCart } from '@/lib/providers/CartProvider';
+import { useAuth } from '@/lib/providers/AuthProvider';
 
 // ─── Icon map ─────────────────────────────────────────────────────────────────
 const ICON_MAP: Record<string, React.ReactNode> = {
@@ -117,6 +121,117 @@ function MegaMenu({ open }: { open: boolean }) {
   );
 }
 
+// ─── User Menu (desktop) ─────────────────────────────────────────────────────
+function UserMenu() {
+  const { user, isLoggedIn, logout } = useAuth();
+  const [open, setOpen] = React.useState(false);
+  const ref = React.useRef<HTMLDivElement>(null);
+
+  // Close on outside click
+  React.useEffect(() => {
+    const handler = (e: MouseEvent) => {
+      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
+    };
+    document.addEventListener('mousedown', handler);
+    return () => document.removeEventListener('mousedown', handler);
+  }, []);
+
+  if (!isLoggedIn) {
+    return (
+      <div className="hidden md:flex items-center gap-1 ml-1">
+        <Link
+          href="/login"
+          className="inline-flex items-center px-3 h-9 rounded-lg border border-[var(--border)] text-xs font-semibold text-[var(--text)] hover:bg-[var(--surface-hover)] transition-all"
+        >
+          Sign In
+        </Link>
+        <Link
+          href="/register"
+          className="inline-flex items-center px-3 h-9 rounded-lg bg-[var(--primary)] text-[var(--primary-fore)] text-xs font-semibold hover:bg-[var(--primary-hover)] transition-all"
+        >
+          Register
+        </Link>
+      </div>
+    );
+  }
+
+  const initials = user!.name
+    .split(' ')
+    .map((w) => w[0])
+    .slice(0, 2)
+    .join('')
+    .toUpperCase();
+
+  return (
+    <div ref={ref} className="relative hidden md:block ml-1">
+      <button
+        onClick={() => setOpen((v) => !v)}
+        className="flex items-center gap-1.5 h-9 pl-1 pr-2 rounded-lg hover:bg-[var(--surface-hover)] transition-all"
+        aria-expanded={open}
+        aria-label="User menu"
+        id="user-menu-btn"
+      >
+        <span className="flex h-7 w-7 items-center justify-center rounded-full bg-gradient-to-br from-blue-500 to-violet-600 text-white text-[11px] font-bold shrink-0">
+          {initials}
+        </span>
+        <span className="text-xs font-medium text-[var(--text)] max-w-[80px] truncate hidden lg:block">
+          {user!.name.split(' ')[0]}
+        </span>
+        <ChevronDown size={13} className={cn('text-[var(--text-muted)] transition-transform duration-200', open && 'rotate-180')} />
+      </button>
+
+      <AnimatePresence>
+        {open && (
+          <motion.div
+            initial={{ opacity: 0, y: 6, scale: 0.97 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: 6, scale: 0.97 }}
+            transition={{ duration: 0.15 }}
+            className="absolute right-0 top-full mt-2 w-52 rounded-xl border border-[var(--border)] bg-[var(--background-card)] shadow-[var(--shadow-lg)] overflow-hidden z-50"
+          >
+            {/* User info */}
+            <div className="px-4 py-3 border-b border-[var(--border)]">
+              <p className="text-sm font-semibold text-[var(--text)] truncate">{user!.name}</p>
+              <p className="text-xs text-[var(--text-muted)] truncate mt-0.5">{user!.email}</p>
+            </div>
+
+            {/* Menu items */}
+            <div className="p-1.5">
+              {[
+                { label: 'My Orders',  href: '/' },
+                { label: 'Wishlist',   href: '/wishlist' },
+                { label: 'Profile',    href: '/' },
+              ].map(({ label, href }) => (
+                <Link
+                  key={label}
+                  href={href}
+                  onClick={() => setOpen(false)}
+                  className="flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm text-[var(--text-muted)] hover:text-[var(--text)] hover:bg-[var(--surface-hover)] transition-colors"
+                >
+                  <UserCircle2 size={14} className="shrink-0" />
+                  {label}
+                </Link>
+              ))}
+            </div>
+
+            {/* Logout */}
+            <div className="p-1.5 border-t border-[var(--border)]">
+              <button
+                onClick={() => { logout(); setOpen(false); }}
+                className="flex w-full items-center gap-2.5 px-3 py-2 rounded-lg text-sm text-[var(--danger)] hover:bg-[var(--danger-bg)] transition-colors"
+                id="logout-btn"
+              >
+                <LogOut size={14} className="shrink-0" />
+                Sign Out
+              </button>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}
+
 // ─── Mobile Nav ───────────────────────────────────────────────────────────────
 function MobileMenu({ open, onClose }: { open: boolean; onClose: () => void }) {
   return (
@@ -195,26 +310,57 @@ function MobileMenu({ open, onClose }: { open: boolean; onClose: () => void }) {
             </div>
 
             {/* Footer actions */}
-            <div className="p-5 border-t border-[var(--border)] space-y-2">
-              <Link
-                href="/login"
-                onClick={onClose}
-                className="block w-full text-center py-2.5 rounded-xl border border-[var(--border)] text-sm font-medium text-[var(--text)] hover:bg-[var(--surface-hover)] transition-colors"
-              >
-                Sign In
-              </Link>
-              <Link
-                href="/signup"
-                onClick={onClose}
-                className="block w-full text-center py-2.5 rounded-xl bg-[var(--primary)] text-white text-sm font-medium hover:bg-[var(--primary-hover)] transition-colors"
-              >
-                Create Account
-              </Link>
-            </div>
+            <MobileAuthSection onClose={onClose} />
           </motion.nav>
         </>
       )}
     </AnimatePresence>
+  );
+}
+
+// ─── Mobile Auth Section ──────────────────────────────────────────────────────
+function MobileAuthSection({ onClose }: { onClose: () => void }) {
+  const { user, isLoggedIn, logout } = useAuth();
+
+  if (isLoggedIn && user) {
+    return (
+      <div className="p-5 border-t border-[var(--border)] space-y-2">
+        <div className="flex items-center gap-3 px-2 py-1 mb-2">
+          <span className="flex h-8 w-8 items-center justify-center rounded-full bg-gradient-to-br from-blue-500 to-violet-600 text-white text-xs font-bold shrink-0">
+            {user.name.split(' ').map((w) => w[0]).slice(0, 2).join('').toUpperCase()}
+          </span>
+          <div className="min-w-0">
+            <p className="text-sm font-semibold text-[var(--text)] truncate">{user.name}</p>
+            <p className="text-xs text-[var(--text-muted)] truncate">{user.email}</p>
+          </div>
+        </div>
+        <button
+          onClick={() => { logout(); onClose(); }}
+          className="flex items-center justify-center gap-2 w-full py-2.5 rounded-xl border border-[var(--danger)]/30 text-sm font-medium text-[var(--danger)] hover:bg-[var(--danger-bg)] transition-colors"
+        >
+          <LogOut size={14} /> Sign Out
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <div className="p-5 border-t border-[var(--border)] space-y-2">
+      <Link
+        href="/login"
+        onClick={onClose}
+        className="block w-full text-center py-2.5 rounded-xl border border-[var(--border)] text-sm font-medium text-[var(--text)] hover:bg-[var(--surface-hover)] transition-colors"
+      >
+        Sign In
+      </Link>
+      <Link
+        href="/register"
+        onClick={onClose}
+        className="block w-full text-center py-2.5 rounded-xl bg-[var(--primary)] text-white text-sm font-medium hover:bg-[var(--primary-hover)] transition-colors"
+      >
+        Create Account
+      </Link>
+    </div>
   );
 }
 
@@ -225,7 +371,7 @@ export function SiteHeader() {
   const [scrolled,   setScrolled]   = React.useState(false);
   const [searchOpen, setSearchOpen] = React.useState(false);
   const [query,      setQuery]      = React.useState('');
-  const cartCount = 3;
+  const { totalItems: cartCount } = useCart();
   const wishCount = 5;
 
   React.useEffect(() => {
@@ -376,13 +522,8 @@ export function SiteHeader() {
                 )}
               </Link>
 
-              {/* Sign In (desktop) */}
-              <Link
-                href="/login"
-                className="hidden md:inline-flex items-center px-3 h-9 rounded-lg border border-[var(--border)] text-xs font-semibold text-[var(--text)] hover:bg-[var(--surface-hover)] transition-all ml-1"
-              >
-                Sign In
-              </Link>
+              {/* Auth (desktop) */}
+              <UserMenu />
 
               {/* Mobile menu toggle */}
               <button

@@ -1,7 +1,7 @@
 'use client';
 
 import * as React from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion } from 'framer-motion';
 import {
   GitCompare,
   X,
@@ -300,11 +300,20 @@ function CartCell({
 // ─── Main Compare Page ────────────────────────────────────────────────────────
 export function ComparePage() {
   const [items, setItems] = React.useState<Product[]>(getInitialCompare);
+  const [removingIds, setRemovingIds] = React.useState<Set<string>>(new Set());
 
   const handleRemove = (id: string) => {
     const product = items.find((p) => p.id === id);
-    setItems((prev) => prev.filter((p) => p.id !== id));
-    if (product) toast.info(`Removed ${product.name} from comparison`);
+    setRemovingIds((prev) => new Set(prev).add(id));
+    setTimeout(() => {
+      setItems((prev) => prev.filter((p) => p.id !== id));
+      setRemovingIds((prev) => {
+        const next = new Set(prev);
+        next.delete(id);
+        return next;
+      });
+      if (product) toast.info(`Removed ${product.name} from comparison`);
+    }, 300);
   };
 
   const handleClearAll = () => {
@@ -317,6 +326,11 @@ export function ComparePage() {
   };
 
   const rows = buildRows(items);
+
+  const showAddSlot = items.length < 4;
+  const gridCols = showAddSlot
+    ? `160px repeat(${items.length}, 1fr) 180px`
+    : `160px repeat(${items.length}, 1fr)`;
 
   const breadcrumbItems = [
     { label: 'Home', href: '/' },
@@ -395,51 +409,51 @@ export function ComparePage() {
             transition={{ duration: 0.35 }}
           >
             {/* ── Compare table wrapper — horizontally scrollable on small screens ── */}
-            <div className="overflow-x-auto -mx-4 sm:-mx-6 lg:-mx-8 px-4 sm:px-6 lg:px-8">
+            <div className="overflow-x-auto -mx-4 sm:-mx-6 lg:-mx-8 px-4 sm:px-6 lg:px-8 pb-4">
               <div
                 className={cn(
-                  'min-w-[640px] rounded-2xl border border-[var(--border)]',
+                  'rounded-2xl border border-[var(--border)]',
                   'bg-[var(--background-card)] shadow-[var(--shadow-card)]',
                   'overflow-hidden',
                 )}
-                style={{ minWidth: `${Math.max(640, items.length * 220 + 160)}px` }}
+                style={{ minWidth: `${Math.max(640, items.length * 240 + (showAddSlot ? 340 : 160))}px` }}
               >
                 {/* ── Product headers ────────────────────────────────────────── */}
                 <div
                   className="grid border-b border-[var(--border)] bg-[var(--surface)]"
-                  style={{ gridTemplateColumns: `160px repeat(${items.length}, 1fr)` }}
+                  style={{ gridTemplateColumns: gridCols }}
                 >
                   {/* Label column header */}
-                  <div className="p-4 flex items-end">
+                  <div className="p-4 flex items-end border-r border-[var(--border)]">
                     <span className="text-xs font-semibold text-[var(--text-muted)] uppercase tracking-wider">
                       Attribute
                     </span>
                   </div>
 
-                  {/* Product column headers */}
-                  <AnimatePresence mode="popLayout">
-                    {items.map((product) => (
-                      <motion.div
-                        key={product.id}
-                        layout
-                        initial={{ opacity: 0, scale: 0.95 }}
-                        animate={{ opacity: 1, scale: 1 }}
-                        exit={{ opacity: 0, scale: 0.9, transition: { duration: 0.2 } }}
-                        transition={{ duration: 0.3 }}
-                        className="border-l border-[var(--border)]"
-                      >
-                        <ProductColumnHeader
-                          product={product}
-                          onRemove={handleRemove}
-                          onAddToCart={handleAddToCart}
-                        />
-                      </motion.div>
-                    ))}
-                  </AnimatePresence>
+                  {/* Product column headers — direct grid children (no AnimatePresence wrapper) */}
+                  {items.map((product) => (
+                    <motion.div
+                      key={product.id}
+                      layout
+                      initial={{ opacity: 0, scale: 0.95 }}
+                      animate={{
+                        opacity: removingIds.has(product.id) ? 0 : 1,
+                        scale: removingIds.has(product.id) ? 0.95 : 1,
+                      }}
+                      transition={{ duration: 0.3 }}
+                      className="border-l border-[var(--border)]"
+                    >
+                      <ProductColumnHeader
+                        product={product}
+                        onRemove={handleRemove}
+                        onAddToCart={handleAddToCart}
+                      />
+                    </motion.div>
+                  ))}
 
                   {/* Add product slot (max 4) */}
-                  {items.length < 4 && (
-                    <div className="border-l border-[var(--border)] p-4 flex flex-col items-center justify-center gap-2">
+                  {showAddSlot && (
+                    <div className="border-l border-[var(--border)] p-4 flex flex-col items-center justify-center gap-3 bg-[var(--surface)]">
                       <div className={cn(
                         'flex h-12 w-12 items-center justify-center rounded-xl',
                         'border-2 border-dashed border-[var(--border-strong)]',
@@ -452,7 +466,7 @@ export function ComparePage() {
                       </p>
                       <a
                         href="/shop"
-                        className="inline-flex items-center h-8 px-3 text-sm font-medium rounded-md text-[var(--text)] hover:bg-[var(--surface-hover)] transition-all duration-200"
+                        className="inline-flex items-center h-8 px-3 text-sm font-medium rounded-md text-[var(--text)] border border-[var(--border)] hover:bg-[var(--surface-hover)] transition-all duration-200"
                       >
                         Browse
                       </a>
@@ -466,12 +480,13 @@ export function ComparePage() {
                     key={row.label}
                     className={cn(
                       'grid border-b border-[var(--border)] last:border-b-0',
-                      rowIdx % 2 === 0
-                        ? 'bg-[var(--background-card)]'
-                        : 'bg-[var(--background-alt)]/50',
-                      row.highlight && 'bg-[var(--primary)]/[0.03] dark:bg-[var(--primary)]/[0.06]',
+                      row.highlight
+                        ? 'bg-[var(--primary)]/[0.03] dark:bg-[var(--primary)]/[0.06]'
+                        : rowIdx % 2 === 0
+                          ? 'bg-[var(--background-card)]'
+                          : 'bg-[var(--background-alt)]/50',
                     )}
-                    style={{ gridTemplateColumns: `160px repeat(${items.length}, 1fr)` }}
+                    style={{ gridTemplateColumns: gridCols }}
                   >
                     {/* Row label */}
                     <div className={cn(
@@ -491,19 +506,21 @@ export function ComparePage() {
 
                     {/* Product cells */}
                     {items.map((product, colIdx) => (
-                      <div
+                      <motion.div
                         key={product.id}
+                        animate={{ opacity: removingIds.has(product.id) ? 0 : 1 }}
+                        transition={{ duration: 0.25 }}
                         className={cn(
                           'p-4',
                           colIdx < items.length - 1 && 'border-r border-[var(--border)]',
                         )}
                       >
                         {row.render(product)}
-                      </div>
+                      </motion.div>
                     ))}
 
                     {/* Empty "add" slot matching header */}
-                    {items.length < 4 && (
+                    {showAddSlot && (
                       <div className="p-4 border-l border-[var(--border)] bg-[var(--surface)]/30" />
                     )}
                   </div>
@@ -511,10 +528,14 @@ export function ComparePage() {
 
                 {/* ── Bottom CTA row ───────────────────────────────────────── */}
                 <div
-                  className="grid bg-[var(--surface)] border-t border-[var(--border)]"
-                  style={{ gridTemplateColumns: `160px repeat(${items.length}, 1fr)` }}
+                  className="grid bg-[var(--surface)] border-t-2 border-[var(--border)]"
+                  style={{ gridTemplateColumns: gridCols }}
                 >
-                  <div className="p-4" />
+                  <div className="p-4 border-r border-[var(--border)] flex items-center">
+                    <span className="text-xs font-semibold text-[var(--text-muted)] uppercase tracking-wider">
+                      Actions
+                    </span>
+                  </div>
                   {items.map((product, colIdx) => (
                     <CartCell
                       key={product.id}
@@ -525,7 +546,7 @@ export function ComparePage() {
                       onRemove={handleRemove}
                     />
                   ))}
-                  {items.length < 4 && <div className="p-4 border-l border-[var(--border)]" />}
+                  {showAddSlot && <div className="p-4 border-l border-[var(--border)]" />}
                 </div>
               </div>
             </div>
@@ -534,6 +555,36 @@ export function ComparePage() {
             <p className="mt-3 text-center text-xs text-[var(--text-subtle)] lg:hidden">
               ← Scroll horizontally to see all columns →
             </p>
+
+            {/* ── Compare summary tip banner ────────────────────────────── */}
+            <motion.div
+              initial={{ opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: 0.4, duration: 0.35 }}
+              className={cn(
+                'mt-6 rounded-2xl p-5 flex flex-col sm:flex-row items-start sm:items-center gap-4',
+                'bg-gradient-to-r from-[var(--primary)]/5 to-violet-500/5',
+                'border border-[var(--border)]',
+              )}
+            >
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--primary)]/10 border border-[var(--primary)]/20">
+                <GitCompare size={18} className="text-[var(--primary)]" />
+              </div>
+              <div className="flex-1">
+                <p className="text-sm font-semibold text-[var(--text)]">
+                  Compare up to 4 products side-by-side
+                </p>
+                <p className="text-xs text-[var(--text-muted)] mt-0.5">
+                  Add products from any product card using the compare icon. Remove products by clicking the × button above each column.
+                </p>
+              </div>
+              <a
+                href="/shop"
+                className="inline-flex items-center gap-1.5 h-9 px-4 text-sm font-medium rounded-xl bg-[var(--primary)] text-white hover:bg-[var(--primary-hover)] transition-all duration-200 shrink-0"
+              >
+                Add Products <ArrowRight size={14} />
+              </a>
+            </motion.div>
           </motion.div>
         )}
       </div>

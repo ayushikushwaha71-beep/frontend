@@ -186,7 +186,7 @@ export function SiteFooter() {
                     rel="noopener noreferrer"
                     className="flex h-8 w-8 items-center justify-center rounded-lg border border-[var(--border)] text-[var(--text-muted)] hover:text-[var(--primary)] hover:border-[var(--primary)]/40 transition-all"
                   >
-                    <Icon size={14} />
+                    <Icon />
                   </a>
                 ))}
               </div>

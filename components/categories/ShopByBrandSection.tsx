@@ -16,7 +16,7 @@ const container = {
 };
 const itemAnim = {
   hidden: { opacity: 0, scale: 0.88 },
-  show:   { opacity: 1, scale: 1, transition: { duration: 0.45, ease: [0, 0, 0.2, 1] } },
+  show:   { opacity: 1, scale: 1, transition: { duration: 0.45, ease: 'easeOut' as const } },
 };
 
 // ─── Brand Logo Card ──────────────────────────────────────────────────────────
